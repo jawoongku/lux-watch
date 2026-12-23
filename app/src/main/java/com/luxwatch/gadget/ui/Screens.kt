@@ -148,7 +148,8 @@ fun LuxApp(
 ) {
     val pager = rememberPagerState(pageCount = { 3 })
     LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.collect { onPageChanged(it) } }
-    LaunchedEffect(showTalk) { if (showTalk > 0) pager.animateScrollToPage(0) }
+    // Jump directly: animating from Settings via History could cancel a fresh recording.
+    LaunchedEffect(showTalk) { if (showTalk > 0) pager.scrollToPage(0) }
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             // The bezel goes to the page on screen.

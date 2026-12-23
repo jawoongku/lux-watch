@@ -576,6 +576,9 @@ class MainActivity : ComponentActivity() {
         intent.removeExtra(EXTRA_TALK)
         intent.removeExtra(EXTRA_CALL)
         intent.removeExtra(EXTRA_FROM_FACE)
+        // A face/tile/complication tap is a new talk request, not a return to
+        // whatever history or settings page the reused activity last showed.
+        showTalk++
         if (!paired) return
         returnToFace?.cancel()
         if (call) {

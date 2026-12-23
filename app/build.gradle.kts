@@ -12,8 +12,8 @@ android {
         applicationId = "com.luxwatch.gadget"
         minSdk = 30 // Wear OS 3.0 (Galaxy Watch 4 launched on 3)
         targetSdk = 34
-        versionCode = 9
-        versionName = "0.4.1-diag.4"
+        versionCode = 10
+        versionName = "0.4.1-diag.5"
     }
 
     buildTypes {

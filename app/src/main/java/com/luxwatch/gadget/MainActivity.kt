@@ -712,7 +712,12 @@ class MainActivity : ComponentActivity() {
             } catch (e: CancellationException) {
                 "hung_up"
             } catch (e: Exception) {
-                showError(if (e is IllegalStateException) e.message ?: "Call failed" else "Call failed")
+                showError(when {
+                    e is com.luxwatch.gadget.noise.VoiceCall.CallError && e.message == "Muse refused the call (HTTP 404)" ->
+                        "Muse live calls unavailable (404). Tap once for a voice message."
+                    e is com.luxwatch.gadget.noise.VoiceCall.CallError || e is IllegalStateException -> e.message?.take(120) ?: "Call failed"
+                    else -> "Call failed"
+                })
                 null
             }
             inCall = false

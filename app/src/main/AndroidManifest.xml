@@ -24,7 +24,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="Lux Watch"
+        android:label="Lux Watch Diagnostic"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
         <activity
@@ -41,7 +41,7 @@
         <service
             android:name=".LuxTileService"
             android:exported="true"
-            android:label="Lux Talk"
+            android:label="Lux Diagnostic Talk"
             android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
             <intent-filter>
                 <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
@@ -51,7 +51,7 @@
         <service
             android:name=".LuxComplicationProvider"
             android:exported="true"
-            android:label="Lux"
+            android:label="Lux Diagnostic"
             android:icon="@drawable/ic_lux"
             android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
             <intent-filter>
@@ -69,7 +69,7 @@
         <service
             android:name=".face.LuxWatchFaceService"
             android:exported="true"
-            android:label="Lux"
+            android:label="Lux Diagnostic"
             android:permission="android.permission.BIND_WALLPAPER">
             <intent-filter>
                 <action android:name="android.service.wallpaper.WallpaperService" />

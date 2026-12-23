@@ -103,10 +103,15 @@ class MuseApi(
             val obj = listBody.substring(o, k)
             val url = strField(obj, "vm_ws_url") ?: strField(obj, "vm_url")
             val token = strField(obj, "vm_auth_token")
-            if (url != null && token != null) {
+            // Official SDK resolves the leased VM by its ID, or the first URL host label.
+            // A human-readable VM name is never a routing identifier.
+            val vmId = strField(obj, "vm_id")?.takeIf { it.isNotBlank() }
+                ?: strField(obj, "vm_url")?.let { runCatching { java.net.URI(it).host }.getOrNull() }
+                    ?.takeIf { it.contains('.') }?.substringBefore('.')?.takeIf { it.matches(Regex("[A-Za-z0-9-]+")) }
+            if (url != null && token != null && vmId != null) {
                 out.add(
                     VmEntry(
-                        vmId = strField(obj, "vm_id") ?: strField(obj, "vm_name") ?: "",
+                        vmId = vmId,
                         wsUrl = url,
                         authToken = token,
                         name = strField(obj, "vm_name") ?: "",

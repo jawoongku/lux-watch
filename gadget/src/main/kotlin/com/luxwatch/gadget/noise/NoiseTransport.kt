@@ -2,6 +2,9 @@ package com.luxwatch.gadget.noise
 
 import com.luxwatch.gadget.proto.Proto
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.channels.Channel
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -21,7 +24,7 @@ import java.util.concurrent.atomic.AtomicLong
  * + [sendBodyChunk] for streaming (dictation, subscribe).
  */
 class NoiseTransport(
-    private val http: OkHttpClient = OkHttpClient.Builder()
+    private val http: WebSocket.Factory = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS) // long-lived streams
         // Keeps middleboxes from dropping an idle session and detects dead ones.
@@ -30,6 +33,7 @@ class NoiseTransport(
         // wakes the radio three times as often.
         .pingInterval(60, TimeUnit.SECONDS)
         .build(),
+    private val handshakeTimeoutMs: Long = 20_000,
 ) : MuseTransport {
     data class AppResponse(
         val status: Int,
@@ -81,7 +85,6 @@ class NoiseTransport(
 
         val handshakeDone = CompletableDeferred<Pair<Noise.CipherState, Noise.CipherState>>()
         ws = http.newWebSocket(req, object : WebSocketListener() {
-            private var handshakeCiphers: Pair<Noise.CipherState, Noise.CipherState>? = null
             private val initiator = Noise.Initiator().also { it.initialize() }
             private var phase = 0 // 0: sent m1, 1: handshake done
 
@@ -90,6 +93,7 @@ class NoiseTransport(
                     webSocket.send(ByteString.of(*initiator.writeMessage1()))
                     phase = 0
                 } catch (e: Exception) {
+                    handshakeDone.completeExceptionally(e)
                     fail(e)
                 }
             }
@@ -100,37 +104,50 @@ class NoiseTransport(
                         initiator.readMessage2(bytes.toByteArray())
                         webSocket.send(ByteString.of(*initiator.writeMessage3()))
                         val ciphers = initiator.split()
-                        handshakeCiphers = ciphers
+                        // Publish both ciphers before the next inbound frame can arrive.
+                        sendCipher = ciphers.first
+                        recvCipher = ciphers.second
                         phase = 1
                         handshakeDone.complete(ciphers)
                     } else {
                         onEncryptedFrame(bytes.toByteArray())
                     }
                 } catch (e: Exception) {
+                    handshakeDone.completeExceptionally(e)
                     fail(e)
                 }
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                fail(TransportError("unexpected text frame during Noise session"))
+                val e = TransportError("unexpected text frame during Noise session")
+                handshakeDone.completeExceptionally(e)
+                fail(e)
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                handshakeDone.completeExceptionally(t)
                 fail(t)
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                fail(TransportError("websocket closed: $code $reason"))
+                val e = TransportError("websocket closed: $code")
+                handshakeDone.completeExceptionally(e)
+                fail(e)
             }
         })
 
-        val (c1, c2) = try {
-            handshakeDone.await()
+        try {
+            withTimeout(handshakeTimeoutMs) { handshakeDone.await() }
+        } catch (e: TimeoutCancellationException) {
+            ws.cancel()
+            throw TransportError("Noise handshake timed out", e)
+        } catch (e: CancellationException) {
+            ws.cancel()
+            throw e
         } catch (e: Exception) {
+            ws.cancel()
             throw TransportError("Noise handshake failed", e)
         }
-        sendCipher = c1
-        recvCipher = c2
         // Inbound frames are handled in onMessage (OkHttp's own thread);
         // nothing further needed here.
     }

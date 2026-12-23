@@ -26,7 +26,7 @@ import kotlin.math.sqrt
  * Muse speaks. Runs on a Noise session opened for voice (app_id on the
  * upgrade, no link.register).
  *
- * The call is admitted as an `mcu-wearable` audio call with
+ * The call is admitted as an audio call (no device class, matching the current SDK) with
  * `hatch.voice.call.start`, offers to end on Muse's goodbye, and is always
  * ended explicitly with `POST /voice/end-call`.
  */
@@ -158,7 +158,7 @@ class VoiceCall(
         responses = ch
         val start = JSONObject()
             .put("type", "hatch.voice.call.start").put("call_id", callId)
-            .put("device", "mcu-wearable").put("device_id", deviceId)
+            .put("device_id", deviceId)
             .put("call_media_type", "audio").put("proactive_greeting_enabled", false)
         threadId?.let { start.put("thread_id", it) }
         // Even a failed send may have admitted the call: cleanup ends it by our own id.

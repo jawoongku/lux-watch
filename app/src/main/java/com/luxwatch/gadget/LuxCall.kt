@@ -34,7 +34,8 @@ class LuxCall(
         val transport: NoiseTransport = connection.openVoiceTransport()
         val mic = Mic()
         try {
-            if (!mic.start()) throw IllegalStateException("Microphone unavailable")
+            // VoiceCall invokes Mic.read only after matching HTTP/session readiness.
+            // Do not start recording ambient audio while the server is still admitting a call.
             speaker.start()
             val c = VoiceCall(transport, deviceId = connection.nodeId, listener = listener)
             call = c
@@ -42,7 +43,9 @@ class LuxCall(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "call failed: ${e.javaClass.simpleName}")
+            // Log only locally constructed, non-secret error messages; never server payloads, auth, or audio.
+            val diagnostic = if (e is VoiceCall.CallError) e.message?.take(160) ?: "unspecified" else e.javaClass.simpleName
+            Log.w(TAG, "call failed: ${e.javaClass.simpleName}: $diagnostic")
             throw e
         } finally {
             call = null
@@ -103,7 +106,10 @@ class LuxCall(
             return true
         }
 
-        override suspend fun read(): ByteArray? = frames.receiveCatching().getOrNull()
+        override suspend fun read(): ByteArray? {
+            if (record == null && !start()) throw IllegalStateException("Microphone unavailable")
+            return frames.receiveCatching().getOrNull()
+        }
 
         fun stop() {
             running = false

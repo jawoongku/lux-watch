@@ -46,7 +46,7 @@ class VoiceCallTest {
         assertEquals("application/x-ndjson; charset=utf-8", media.headers["Content-Type"])
         val first = t.events(media.path)
         assertEquals("hatch.voice.call.start", first[0].getString("type"))
-        assertEquals("mcu-wearable", first[0].getString("device"))
+        assertTrue("Current SDK sends no device class", !first[0].has("device"))
         assertEquals("node-1", first[0].getString("device_id"))
         assertEquals("audio", first[0].getString("call_media_type"))
         assertEquals(1, first[1].getInt("end_call_stop"))
@@ -79,6 +79,30 @@ class VoiceCallTest {
         assertEquals("remote_stop", withTimeout(5_000) { run.await() })
         assertTrue(call.endCallAcknowledged)
         assertEquals("s-1", call.sessionId)
+    }
+
+    @Test
+    fun refusedCall404NeverReadsOrUploadsMicrophone() = runBlocking {
+        val t = FakeTransport()
+        var micReads = 0
+        val speaker = object : VoiceCall.Speaker {
+            override fun write(pcm: ByteArray) { error("No audio may be played before admission") }
+            override fun flush() {}
+        }
+        val call = VoiceCall(t, deviceId = "node-1", readyTimeoutMs = 2_000, cleanupTimeoutMs = 2_000)
+        val task = async { runCatching { call.run(VoiceCall.Mic { micReads++; tone }, speaker) } }
+        val path = "/voice/realtime?call_id=${call.callId}"
+        withTimeout(2_000) { while (t.stream(path) == null) delay(2) }
+        t.stream(path)!!.ch.send(response(404, true))
+        withTimeout(2_000) { while (t.stream("/voice/end-call") == null) delay(5) }
+        t.stream("/voice/end-call")!!.ch.send(NoiseTransport.StreamEvent.Response(
+            NoiseTransport.AppResponse(200, emptyList(), """{"ok":true,"result":{"ok":true}}""".toByteArray(), true),
+        ))
+        val error = withTimeout(4_000) { task.await() }.exceptionOrNull()
+        assertTrue(error is VoiceCall.CallError)
+        assertEquals("Muse refused the call (HTTP 404)", error?.message)
+        assertEquals(0, micReads)
+        assertTrue(t.events(path).none { it.optString("type") == "input_audio_buffer.append" })
     }
 
     @Test

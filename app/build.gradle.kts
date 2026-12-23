@@ -12,8 +12,8 @@ android {
         applicationId = "com.luxwatch.gadget"
         minSdk = 30 // Wear OS 3.0 (Galaxy Watch 4 launched on 3)
         targetSdk = 34
-        versionCode = 5
-        versionName = "0.4.1"
+        versionCode = 8
+        versionName = "0.4.1-diag.3"
     }
 
     buildTypes {
@@ -21,7 +21,7 @@ android {
             isMinifyEnabled = false
         }
         debug {
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = ".diagnostic"
         }
         // What goes on the watch: shrunk and optimised by R8 and not debuggable
         // (Compose runs several times faster, and its baseline profiles apply),
@@ -29,7 +29,7 @@ android {
         // build and keeps the pairing.
         create("optimized") {
             initWith(getByName("release"))
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = ".diagnostic"
             isMinifyEnabled = true
             isShrinkResources = true
             isDebuggable = false

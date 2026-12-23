@@ -49,7 +49,8 @@ import java.time.ZonedDateTime
  * and steps unless changed in the face's Customize screen). Tap the avatar to
  * talk to Lux.
  */
-class LuxWatchFaceService : WatchFaceService() {
+open class LuxWatchFaceService : WatchFaceService() {
+    protected open val dedicatedMuse: Boolean = false
     companion object {
         const val LEFT_SLOT = 100
         const val RIGHT_SLOT = 101
@@ -58,6 +59,7 @@ class LuxWatchFaceService : WatchFaceService() {
     override fun createComplicationSlotsManager(
         currentUserStyleRepository: CurrentUserStyleRepository,
     ): ComplicationSlotsManager {
+        if (dedicatedMuse) return ComplicationSlotsManager(emptyList(), currentUserStyleRepository)
         val factory = CanvasComplicationFactory { watchState, listener ->
             CanvasComplicationDrawable(complicationDrawable(), watchState, listener)
         }
@@ -114,10 +116,15 @@ class LuxWatchFaceService : WatchFaceService() {
         currentUserStyleRepository: CurrentUserStyleRepository,
     ): WatchFace {
         val renderer = LuxFaceRenderer(
-            applicationContext, surfaceHolder, watchState, currentUserStyleRepository, complicationSlotsManager,
+            applicationContext, surfaceHolder, watchState, currentUserStyleRepository, complicationSlotsManager, dedicatedMuse,
         )
         return WatchFace(WatchFaceType.DIGITAL, renderer).setTapListener(renderer)
     }
+}
+
+/** A dedicated, clock-free Muse home screen. The regular Lux face remains available. */
+class MuseCompanionFaceService : LuxWatchFaceService() {
+    override val dedicatedMuse = true
 }
 
 private class LuxFaceRenderer(
@@ -126,6 +133,7 @@ private class LuxFaceRenderer(
     watchState: WatchState,
     styleRepository: CurrentUserStyleRepository,
     private val complications: ComplicationSlotsManager,
+    private val dedicatedMuse: Boolean,
 ) : Renderer.CanvasRenderer2<Renderer.SharedAssets>(
     surfaceHolder,
     styleRepository,
@@ -151,7 +159,7 @@ private class LuxFaceRenderer(
             watchState.isAmbient.collect { ambient ->
                 when (ambient) {
                     false -> {
-                        LuxRuntime.warmUpIfRecent(context)
+                        if (dedicatedMuse) LuxRuntime.warmUp(context) else LuxRuntime.warmUpIfRecent(context)
                         wake()
                     }
                     true -> LuxRuntime.coolDown(context)
@@ -162,7 +170,7 @@ private class LuxFaceRenderer(
         scope.launch {
             watchState.isVisible.collect { visible ->
                 if (visible == true && watchState.isAmbient.value == false) {
-                    LuxRuntime.warmUpIfRecent(context)
+                    if (dedicatedMuse) LuxRuntime.warmUp(context) else LuxRuntime.warmUpIfRecent(context)
                     wake()
                 }
             }
@@ -218,6 +226,7 @@ private class LuxFaceRenderer(
                 else -> DrawStyle.STILL
             },
             use24h = DateFormat.is24HourFormat(context),
+            dedicatedMuse = dedicatedMuse,
         )
         for (slot in complications.complicationSlots.values) {
             if (slot.enabled) slot.render(canvas, zonedDateTime, renderParameters)
@@ -235,7 +244,13 @@ private class LuxFaceRenderer(
         // Only the avatar (lower part of the face) starts a talk, so a stray tap on the time doesn't.
         // A complication tap opens the complication, not Lux.
         if (complicationSlot != null) return
-        if (tapType != TapType.UP || tapEvent.yPos < bounds.top + bounds.height() * 0.36f) return
+        if (tapType != TapType.UP) return
+        if (dedicatedMuse) {
+            val dx = tapEvent.xPos - bounds.exactCenterX()
+            val dy = tapEvent.yPos - bounds.exactCenterY()
+            val radius = minOf(bounds.width(), bounds.height()) * 0.40f
+            if (dx * dx + dy * dy > radius * radius) return
+        } else if (tapEvent.yPos < bounds.top + bounds.height() * 0.36f) return
         // One tap: a voice message. Two: a live call. A single tap waits a moment for a second.
         val first = pendingTap
         if (first?.isActive == true) {

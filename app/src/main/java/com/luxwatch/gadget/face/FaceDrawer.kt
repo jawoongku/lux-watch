@@ -44,6 +44,7 @@ class FaceDrawer {
         pose: AvatarPose,
         style: DrawStyle,
         use24h: Boolean,
+        dedicatedMuse: Boolean = false,
     ) {
         canvas.drawColor(Color.BLACK)
         val ambient = style == DrawStyle.AMBIENT
@@ -54,6 +55,18 @@ class FaceDrawer {
         val shiftX = if (ambient) (time.minute % 5 - 2) * step else 0
         val shiftY = if (ambient) (time.minute / 5 % 5 - 2) * step else 0
         val cx = bounds.exactCenterX() + shiftX
+
+        // Dedicated mode uses the system watch face as a persistent, clock-free Muse surface.
+        // Keep ambient artwork dim and shift it just as for the normal watch face.
+        if (dedicatedMuse) {
+            val scale = max(1, (minOf(w, h) * 0.78f / PixelAvatar.SIZE).roundToInt())
+            val side = scale * PixelAvatar.SIZE
+            val left = (cx - side / 2f).roundToInt()
+            val top = (bounds.exactCenterY() - side / 2f).roundToInt() + shiftY
+            dst.set(left, top, left + side, top + side)
+            avatar.draw(canvas, dst, pose, style)
+            return
+        }
 
         datePaint.textSize = h * 0.055f
         datePaint.color = if (ambient) 0xFF9A9A9A.toInt() else avatar.accent(pose.mode)

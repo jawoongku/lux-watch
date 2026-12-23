@@ -89,6 +89,23 @@
                 android:value="androidx.wear.watchface.editor.action.WATCH_FACE_EDITOR" />
         </service>
 
+        <service
+            android:name=".face.MuseCompanionFaceService"
+            android:exported="true"
+            android:label="Muse Companion"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+                <category android:name="com.google.android.wearable.watchface.category.WATCH_FACE" />
+            </intent-filter>
+            <meta-data android:name="com.google.android.wearable.watchface.preview"
+                android:resource="@drawable/muse_companion_preview" />
+            <meta-data android:name="com.google.android.wearable.watchface.preview_circular"
+                android:resource="@drawable/muse_companion_preview" />
+            <meta-data android:name="android.service.wallpaper"
+                android:resource="@xml/watch_face" />
+        </service>
+
         <activity
             android:name=".face.LuxFaceEditorActivity"
             android:exported="true"

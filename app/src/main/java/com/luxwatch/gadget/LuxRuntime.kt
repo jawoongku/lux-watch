@@ -56,6 +56,7 @@ object LuxRuntime {
         AvatarCatalog.refresh()
         prefs(context).edit().putString("avatar", name).apply()
         onAvatarsChanged?.invoke()
+        onFaceNudge?.invoke()
     }
 
     private var history: ConversationLog? = null
